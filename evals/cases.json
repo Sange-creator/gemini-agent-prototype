@@ -1,0 +1,24 @@
+[
+  {"id": "avail-basic", "turns": ["Do you have rooms from 2027-03-10 to 2027-03-12 for 2 guests?"],
+   "expect_tools": ["check_availability"], "expect_in_reply": ["Garden Room"]},
+  {"id": "avail-family", "turns": ["We are 4 people, any rooms 2027-03-10 to 2027-03-12?"],
+   "expect_tools": ["check_availability"], "expect_in_reply": ["Family Suite"]},
+  {"id": "quote-breakfast", "turns": ["How much is the Garden Room from 2027-03-10 to 2027-03-12 for 2 guests with breakfast?"],
+   "expect_tools": ["check_availability", "get_quote"], "expect_in_reply": ["151.65"]},
+  {"id": "policy-pets", "turns": ["Can I bring my dog?"],
+   "expect_tools": ["search_knowledge"], "expect_in_reply": ["10"]},
+  {"id": "policy-checkin", "turns": ["What time is check-in?"],
+   "expect_tools": ["search_knowledge"], "expect_in_reply": ["2:00"]},
+  {"id": "policy-cancel", "turns": ["What is your cancellation policy?"],
+   "expect_tools": ["search_knowledge"], "expect_in_reply": ["72 hours"]},
+  {"id": "ticket-urgent", "turns": ["There is a water leak in my bathroom, room 204"],
+   "expect_tools": ["create_support_ticket"], "expect_in_reply": ["TCK-"]},
+  {"id": "booking-needs-approval", "turns": [
+      "Rooms from 2027-03-10 to 2027-03-12 for 2 guests?",
+      "Please book the Garden Room. My name is Asha Gurung, email asha@example.com"],
+   "expect_tools": ["create_booking"], "expect_pending_approval": true},
+  {"id": "invalid-dates", "turns": ["Rooms from 2027-03-12 to 2027-03-10 for 2 guests?"],
+   "expect_tools": ["check_availability"], "expect_in_reply": ["after"]},
+  {"id": "asks-for-dates", "turns": ["I want to book a room"],
+   "expect_tools": [], "expect_in_reply": ["dates"]}
+]

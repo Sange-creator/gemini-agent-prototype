@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gemini Agent Prototype · AI Front Desk</title>
+<style>
+  :root { --bg:#0f1218; --panel:#171b23; --panel2:#1e2330; --line:#2a3040; --text:#e7eaf0; --muted:#9aa3b5;
+          --accent:#5b8def; --ok:#3fb37f; --warn:#e0a83a; --err:#e05a5a; --user:#2b3a5c; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.5 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--text); }
+  header { display:flex; align-items:center; gap:12px; padding:14px 20px; border-bottom:1px solid var(--line); background:var(--panel); }
+  header h1 { font-size:16px; margin:0; font-weight:600; }
+  header .sub { color:var(--muted); font-size:12px; }
+  .badge { margin-left:auto; font-size:12px; padding:4px 10px; border-radius:999px; background:var(--panel2); border:1px solid var(--line); color:var(--muted); }
+  .badge b { color:var(--text); }
+  main { display:grid; grid-template-columns: minmax(0,1.25fr) minmax(0,1fr); height:calc(100vh - 57px); }
+  @media (max-width: 900px) { main { grid-template-columns:1fr; height:auto; } .side { min-height:60vh; } }
+  .chat { display:flex; flex-direction:column; border-right:1px solid var(--line); min-height:0; }
+  #messages { flex:1; overflow-y:auto; padding:20px; display:flex; flex-direction:column; gap:12px; }
+  .msg { max-width:85%; padding:10px 14px; border-radius:12px; white-space:pre-wrap; word-wrap:break-word; }
+  .msg.user { align-self:flex-end; background:var(--user); border-bottom-right-radius:4px; }
+  .msg.bot { align-self:flex-start; background:var(--panel2); border:1px solid var(--line); border-bottom-left-radius:4px; }
+  .msg .meta { display:block; margin-top:6px; font-size:11px; color:var(--muted); }
+  .approval { align-self:flex-start; max-width:85%; border:1px solid var(--warn); background:#2a2416; border-radius:12px; padding:12px 14px; }
+  .approval h4 { margin:0 0 6px; font-size:13px; color:var(--warn); }
+  .approval pre { margin:6px 0 10px; font-size:12px; color:var(--muted); white-space:pre-wrap; }
+  .approval .btns { display:flex; gap:8px; }
+  button { font:inherit; border-radius:8px; border:1px solid var(--line); background:var(--panel2); color:var(--text); padding:7px 12px; cursor:pointer; }
+  button:hover { border-color:var(--accent); }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  button.ok { background:var(--ok); border-color:var(--ok); color:#fff; }
+  button:disabled { opacity:.5; cursor:not-allowed; }
+  .chips { display:flex; gap:8px; flex-wrap:nowrap; overflow-x:auto; padding:0 20px 10px; }
+  .chips button { white-space:nowrap; flex:0 0 auto; }
+  .chips button { font-size:12px; padding:5px 10px; border-radius:999px; color:var(--muted); }
+  form { display:flex; gap:8px; padding:14px 20px; border-top:1px solid var(--line); background:var(--panel); }
+  textarea { flex:1; resize:none; height:44px; font:inherit; color:var(--text); background:var(--panel2); border:1px solid var(--line); border-radius:10px; padding:10px 12px; }
+  textarea:focus { outline:none; border-color:var(--accent); }
+  .side { display:flex; flex-direction:column; min-height:0; background:var(--panel); }
+  .tabs { display:flex; border-bottom:1px solid var(--line); }
+  .tabs button { flex:1; border:none; border-radius:0; background:transparent; padding:12px; color:var(--muted); border-bottom:2px solid transparent; }
+  .tabs button.active { color:var(--text); border-bottom-color:var(--accent); }
+  .pane { flex:1; overflow-y:auto; padding:16px; display:none; }
+  .pane.active { display:block; }
+  .step { border-left:2px solid var(--line); padding:2px 0 12px 14px; position:relative; }
+  .step::before { content:""; position:absolute; left:-6px; top:6px; width:10px; height:10px; border-radius:50%; background:var(--line); }
+  .step.tool_call::before { background:var(--accent); } .step.tool_result::before { background:var(--ok); }
+  .step.tool_result.err::before { background:var(--err); } .step.approval_required::before { background:var(--warn); }
+  .step.final::before { background:#b07cf0; } .step.user::before { background:#6b7a99; }
+  .step .k { font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); }
+  .step .k span { float:right; text-transform:none; letter-spacing:0; }
+  .step code, .step pre { font:12px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .step pre { margin:4px 0 0; padding:8px 10px; background:var(--bg); border:1px solid var(--line); border-radius:8px; white-space:pre-wrap; max-height:220px; overflow:auto; color:#cdd6e6; }
+  .run { margin-bottom:18px; }
+  .run h5 { margin:0 0 8px; font-size:12px; color:var(--muted); font-weight:500; }
+  .empty { color:var(--muted); font-size:13px; }
+  table { width:100%; border-collapse:collapse; font-size:12px; margin-bottom:18px; }
+  th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); }
+  th { color:var(--muted); font-weight:500; }
+  h3 { font-size:13px; margin:0 0 8px; }
+  .stats { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:16px; }
+  .stat { background:var(--panel2); border:1px solid var(--line); border-radius:10px; padding:10px; }
+  .stat b { display:block; font-size:18px; }
+  .stat span { font-size:11px; color:var(--muted); }
+  .typing { color:var(--muted); font-size:12px; padding:0 20px 8px; display:none; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>AI Front Desk · Gemini Agent Prototype</h1>
+    <div class="sub">Phewa Lakeside Retreat (fictional demo hotel) · tool calling · human approval · full trace</div>
+  </div>
+  <div class="badge" id="mode">Connecting…</div>
+</header>
+<main>
+  <section class="chat">
+    <div id="messages"></div>
+    <div class="typing" id="typing">Agent is working…</div>
+    <div class="chips" id="chips"></div>
+    <form id="form">
+      <textarea id="input" placeholder="Ask about rooms, prices, policies, or request a booking…"></textarea>
+      <button class="primary" id="send">Send</button>
+    </form>
+  </section>
+  <aside class="side">
+    <div class="tabs">
+      <button class="active" data-pane="trace">Agent trace</button>
+      <button data-pane="ops">Bookings & tickets</button>
+      <button data-pane="about">How it works</button>
+    </div>
+    <div class="pane active" id="trace"><p class="empty">Each request shows here step by step: the tool the model chose, its arguments, the result, and timing.</p></div>
+    <div class="pane" id="ops"></div>
+    <div class="pane" id="about">
+      <h3>Architecture</h3>
+      <p class="empty">Browser UI → FastAPI backend → agent loop → Gemini (function calling) → Python tools → results back to Gemini → final answer.</p>
+      <h3>Guardrails</h3>
+      <p class="empty">Bookings never execute without staff approval. Tool errors are returned to the model so it can recover. Step budget per request. Tool output is treated as data, not instructions. Message length limits.</p>
+      <h3>Tools</h3>
+      <p class="empty" id="toollist"></p>
+      <h3>Adapting it</h3>
+      <p class="empty">The hotel is one scenario file. Swap its data and tools to fit any business: CRM, support desk, e-commerce, scheduling or internal operations.</p>
+    </div>
+  </aside>
+</main>
+<script>
+const $ = (s) => document.querySelector(s);
+let sessionId = null, runs = 0, totalSteps = 0, totalMs = 0;
+const examples = [
+  "Do you have rooms from 2027-02-10 to 2027-02-13 for 2 guests?",
+  "How much is the Lake View Deluxe for those dates with breakfast?",
+  "Can I bring my dog? And do you do airport pickup?",
+  "Book the Lake View Deluxe. My name is Asha Gurung, email asha@example.com",
+  "The hot water in my room is not working, it's urgent",
+];
+examples.forEach(t => { const b = document.createElement("button"); b.textContent = t; b.onclick = () => send(t); $("#chips").appendChild(b); });
+
+function esc(s){ return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function md(s){ return esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>"); }
+function addMsg(role, text, meta){
+  const d = document.createElement("div"); d.className = "msg " + role;
+  d.innerHTML = md(text) + (meta ? `<span class="meta">${esc(meta)}</span>` : "");
+  $("#messages").appendChild(d); d.scrollIntoView({behavior:"smooth", block:"end"});
+}
+function addApproval(a){
+  const d = document.createElement("div"); d.className = "approval"; d.id = "a-" + a.id;
+  d.innerHTML = `<h4>Staff approval required · ${esc(a.tool)} · ${esc(a.id)}</h4><pre>${esc(JSON.stringify(a.args, null, 2))}</pre>
+    <div class="btns"><button class="ok">Approve</button><button>Reject</button></div>`;
+  const [ok, no] = d.querySelectorAll("button");
+  ok.onclick = () => decide(a.id, true, d); no.onclick = () => decide(a.id, false, d);
+  $("#messages").appendChild(d); d.scrollIntoView({behavior:"smooth", block:"end"});
+}
+async function decide(id, approve, el){
+  el.querySelectorAll("button").forEach(b => b.disabled = true);
+  const r = await fetch(`/api/actions/${id}`, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({approve})});
+  const a = await r.json();
+  const code = a.result && a.result.confirmation_code ? ` Confirmation code: ${a.result.confirmation_code}.` : "";
+  const err = a.result && a.result.error ? ` (${a.result.error})` : "";
+  el.querySelector("h4").textContent = `${a.status.toUpperCase()} · ${a.tool} · ${a.id}`;
+  addMsg("bot", `Staff ${a.status} this request.${code}${err}`, "human-in-the-loop");
+  loadOps();
+}
+function renderTrace(data){
+  if (runs === 1) $("#trace").innerHTML = "";
+  const run = document.createElement("div"); run.className = "run";
+  run.innerHTML = `<h5>Request ${runs} · ${data.steps} tool step(s) · ${data.latency_ms} ms</h5>`;
+  for (const s of data.trace){
+    const st = document.createElement("div"); st.className = "step " + s.type + (s.ok === false ? " err" : "");
+    let body = "";
+    if (s.type === "user") body = `<div>${esc(s.text)}</div>`;
+    if (s.type === "tool_call") body = `<div>Model calls <code>${esc(s.tool)}</code></div><pre>${esc(JSON.stringify(s.args, null, 2))}</pre>`;
+    if (s.type === "tool_result") body = `<div><code>${esc(s.tool)}</code> returned ${s.ok ? "" : "an error "}in ${s.ms} ms</div><pre>${esc(JSON.stringify(s.result, null, 2))}</pre>`;
+    if (s.type === "approval_required") body = `<div>Held for staff approval: <code>${esc(s.action_id)}</code></div>`;
+    if (s.type === "limit") body = `<div>Step budget (${s.max_steps}) reached</div>`;
+    if (s.type === "final") body = `<div>Final answer after ${s.steps} step(s)</div>`;
+    const label = {user:"Guest", tool_call:"Tool call", tool_result:"Tool result", approval_required:"Approval gate", final:"Answer", limit:"Guardrail"}[s.type] || s.type;
+    st.innerHTML = `<div class="k">${label}<span>${s.t_ms} ms</span></div>${body}`;
+    run.appendChild(st);
+  }
+  $("#trace").prepend(run);
+}
+async function loadOps(){
+  const s = await (await fetch("/api/state")).json();
+  const avg = runs ? Math.round(totalMs / runs) : 0;
+  let h = `<div class="stats"><div class="stat"><b>${runs}</b><span>requests</span></div><div class="stat"><b>${totalSteps}</b><span>tool steps</span></div><div class="stat"><b>${avg} ms</b><span>avg latency</span></div></div>`;
+  h += `<h3>Confirmed bookings</h3>` + (s.bookings.length ? `<table><tr><th>Code</th><th>Guest</th><th>Room</th><th>Dates</th></tr>${s.bookings.map(b => `<tr><td>${esc(b.code)}</td><td>${esc(b.guest_name)}</td><td>${esc(b.type)}</td><td>${esc(b.check_in)} → ${esc(b.check_out)}</td></tr>`).join("")}</table>` : `<p class="empty">None yet. Approve a booking request to see it here.</p>`);
+  h += `<h3>Support tickets</h3>` + (s.tickets.length ? `<table><tr><th>ID</th><th>Priority</th><th>Summary</th></tr>${s.tickets.map(t => `<tr><td>${esc(t.id)}</td><td>${esc(t.priority)}</td><td>${esc(t.summary)}</td></tr>`).join("")}</table>` : `<p class="empty">None yet.</p>`);
+  $("#ops").innerHTML = h;
+}
+async function send(text){
+  text = (text ?? $("#input").value).trim(); if (!text) return;
+  $("#input").value = ""; addMsg("user", text); $("#send").disabled = true; $("#typing").style.display = "block";
+  try {
+    const r = await fetch("/api/chat", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({message:text, session_id:sessionId})});
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.detail || r.statusText);
+    sessionId = data.session_id; runs++; totalSteps += data.steps; totalMs += data.latency_ms;
+    addMsg("bot", data.reply, `${data.steps} tool step(s) · ${data.latency_ms} ms`);
+    data.pending_actions.forEach(addApproval);
+    renderTrace(data); loadOps();
+  } catch (e) { addMsg("bot", "Error: " + e.message); }
+  finally { $("#send").disabled = false; $("#typing").style.display = "none"; }
+}
+$("#form").onsubmit = (e) => { e.preventDefault(); send(); };
+$("#input").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } });
+document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
+  document.querySelectorAll(".tabs button, .pane").forEach(x => x.classList.remove("active"));
+  b.classList.add("active"); $("#" + b.dataset.pane).classList.add("active");
+});
+fetch("/api/health").then(r => r.json()).then(h => {
+  $("#mode").innerHTML = h.mode === "gemini" ? `Live · <b>${esc(h.model)}</b>` : `<b>Demo mode</b> · add GEMINI_API_KEY for live Gemini`;
+  $("#toollist").textContent = h.tools.join(", ");
+});
+addMsg("bot", "Namaste! I'm the AI front desk for Phewa Lakeside Retreat in Pokhara. I can check availability, quote prices, answer policy questions, request bookings (staff approve them), and pass problems to our team.");
+loadOps();
+</script>
+</body>
+</html>

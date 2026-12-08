@@ -1,0 +1,16 @@
+{
+  "currency": "USD",
+  "vat_rate": 0.13,
+  "service_charge_rate": 0.10,
+  "breakfast_per_person_per_night": 8,
+  "room_types": [
+    {"type": "Garden Room", "max_guests": 2, "nightly_rate": 45, "units": 4, "features": ["garden view", "pet friendly", "step-free options"]},
+    {"type": "Lake View Deluxe", "max_guests": 2, "nightly_rate": 70, "units": 3, "features": ["lake view balcony", "king bed"]},
+    {"type": "Family Suite", "max_guests": 4, "nightly_rate": 110, "units": 2, "features": ["two bedrooms", "lake view", "kitchenette"]}
+  ],
+  "existing_bookings": [
+    {"type": "Lake View Deluxe", "check_in": "2026-12-24", "check_out": "2026-12-28", "units": 3},
+    {"type": "Family Suite", "check_in": "2026-12-30", "check_out": "2027-01-02", "units": 2},
+    {"type": "Garden Room", "check_in": "2026-12-31", "check_out": "2027-01-01", "units": 2}
+  ]
+}
